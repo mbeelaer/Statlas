@@ -1,0 +1,944 @@
+---
+title: "Categorische data voorbereiden & bewerken"
+format: 
+  html:
+    embed-resources: true # self-contained html file
+    highlight-style: arrow
+    include-after-body: style-overwrite-custom.html # bevat CSS (default van Quarto overwriten) + JS (codelinks open in new tab)
+    code-link: true # functies in output doc zijn clickable links naar helppagina
+
+        
+# ===================
+# Code Execution and Chunk appearance
+# ===================
+knitr:
+  opts_chunk:
+    comment: ''
+    prompt: false
+execute:
+  code-overflow: wrap
+  options:
+    width: 120 # width of R console output (in characters)
+theme:
+  light: lightly
+  dark: darkly
+
+# ===================
+# Page layout
+# ===================  
+toc: true
+toc-depth: 2
+toc-location: left
+toc-title: Inhoudstafel
+number-sections: true
+anchor-sections: true 
+---
+
+\
+
+------------------------------------------------------------------------
+
+```{r, echo=FALSE}
+enquete <- read.csv("https://statlas.ugent.be/datasets/enquete_mnpl_cat.csv")
+```
+
+```{r, echo=FALSE, warning=FALSE, message=FALSE}
+library(forcats)
+```
+
+\
+
+Op deze pagina demonstreren we hoe je categorische data kan voorbereiden voor statistische analyses.
+
+Meer informatie over hoe je deze pagina kan gebruiken vind je in deze <a href="https://statlas.ugent.be/andere paginas/handleiding.html" target='_blank'>handleiding</a>.
+
+De demonstratie gebeurt met behulp van R en RStudio. Een inleiding tot deze software vind je <a href="https://ufora.ugent.be/d2l/le/discovery/view/course/386505" target="_blank">hier</a>.
+
+\
+
+------------------------------------------------------------------------
+
+# Doel
+
+Om een onderzoeksvraag te beantwoorden zal je gegevens willen analyseren. In veel gevallen moet er eerst wat werk gebeuren om de data voor te bereiden, zodat ze klaar zijn voor analyse.
+
+::: column-margin
+In het Engels gebruikt men de termen "data manipulation", "data cleaning" of soms ook "data wrangling" om te verwijzen naar het bewerken van een dataset ter voorbereiding van een analyse.
+:::
+
+Deze pagina bundelt nuttige informatie en frequent gebruikte technieken die je kan toepassen bij het voorbereiden en bewerken van categorische data.
+
+
+
+##  Risico's {.unnumbered}
+
+<p class='warning'>Om de dataset klaar te maken voor een analyse zal je soms wijzigingen aanbrengen. Dat kan gevaarlijk zijn! Bewerkingen van de data kunnen bewust of onbewust leiden tot veranderingen in de betekenis van de data.</p>
+
+Het is heel belangrijk om te beseffen dat je niet zomaar mag wijzigen wat je wil. Als onderzoeker observeer je de werkelijkheid om tot conclusies te komen over hoe die werkelijkheid in elkaar zit. Dit doe je zonder vooroordeel. Een onderzoeker mag de gegevens nooit manipuleren met als doel om een bepaalde conclusie te bevoordelen of benadelen. De voorkeuren en de belangen van onderzoekers (of hun opdrachtgevers) mogen nooit een rol spelen bij beslissingen over het bewerken van gegevens. Gebeurt dat wel dan is er sprake van wetenschappelijke fraude.
+
+::: column-margin
+Dit is <u>niet</u> wat men bedoelt met de Engelse term "data manipulation". Bij het bewust verdraaien van data spreekt men in het Engels eerder over "data falsification". Iemand die data verzint doet dan weer aan "data fabrication". Beide zijn vormen van "(scientific) fraud".
+:::
+
+Naast doelbewuste verdraaiingen kan een onderzoeker ook onbewust fouten maken. Die kunnen even schadelijk zijn voor de kwaliteit van het onderzoek. In de demonstraties op deze pagina zal je hiervan enkele voorbeelden terugvinden. Om dit soort fouten te voorkomen moet je voorzichtig te werk gaan. Je kan onder meer deze principes en richtlijnen volgen.
+
+<ul>
+
+<li>
+
+Zorg dat je alle R-commando's die je gebruikt goed begrijpt. Je bent steeds verantwoordelijk voor alle resultaten die je publiceert. Je kan nooit als argument aanvoeren dat je een bepaalde handeling niet begreep.
+
+<li>
+
+Vergelijk regelmatig de bewerkte dataset met een eerdere versie. Zo kan je (eventueel steekproefgewijs) nagaan of de wijzigingen zijn gebeurd op de manier die je in gedachten had.
+
+</ul>
+
+\
+
+------------------------------------------------------------------------
+
+# Dataset
+
+De dataset voor deze demonstratie bevat gegevens van 15 variabelen geobserveerd bij 42 Amerikaanse studenten die een vak statistiek volgen. Deze dataset wordt <a href="https://vincentarelbundock.github.io/Rdatasets/doc/Stat2Data/Day1Survey.html" target="_blank">hier</a> beschreven. De originele dataset bevat 14 variabelen. Voor deze demonstratie hebben we zelf een extra variabele `cannabis` toegevoegd. We hebben de benamingen van de variabelen vertaald naar het Nederlands.
+
+Je kan de dataset inladen met `read.csv()`. Het resultaat kan je best meteen in een object `enquete` onderbrengen zodat je het later makkelijk opnieuw kan oproepen.
+
+```{r, eval=FALSE}
+enquete <- read.csv("https://statlas.ugent.be/datasets/enquete_mnpl_cat.csv")
+```
+
+\
+
+------------------------------------------------------------------------
+
+# Het datatype `factor`
+
+Het meest aangewezen datatype om met categorische data te werken is `factor`.
+
+::: column-margin
+Meer uitgebreide uitleg over datatypes in R vind je <a href='https://statlas.ugent.be/technieken/Data%20voorbereiden/datatypes/datatypes.html' target='_blank'>hier</a>.
+:::
+
+Je kan er echter niet van uitgaan dat een categorische variabele automatisch als vector van het type `factor` zal worden ingelezen. In het dataframe `enquete` zien we verschillende variabelen (bv. `Dominante.hand`) die duidelijk categorisch zijn maar die niet als `factor` genoteerd staan in R.
+
+```{r}
+str(enquete)
+```
+
+\
+
+## Omzetten naar `factor`
+
+Data inlezen met de functie `read.csv()` zal er dus niet automatisch voor zorgen dat categorische variabelen daadwerkelijk als `factor` beschikbaar zijn in R. Meestal zal je variabelen van type `character` of type `integer` zien. Hoe kunnen we die variabelen omzetten naar het gewenste datatype?
+
+### Van `character` naar `factor`
+
+De omzetting van variabelen naar `factor` kan met de functies `factor()` of `as.factor()`.
+
+::: column-margin
+In essentie hebben `factor()` en `as.factor()` hetzelfde resultaat: je maakt een vector van datatype `factor`. Met de functie `factor()` heb je wel wat meer opties, bijvoorbeeld om expliciet de niveaus en de labels van de categorische variabele vast te leggen.
+:::
+
+Met het onderstaande commando zet je de vector `Geslacht` om naar een `factor`. Hier kiezen we ervoor om de `factor` aan te maken als een nieuwe vector `Geslacht_fct` en om die meteen als een extra kolom toe te voegen aan het dataframe `enquete`.
+
+```{r}
+enquete$Geslacht_fct <- factor(enquete$Geslacht)
+```
+
+\
+
+Voor de volledigheid doen we hetzelfde voor de <span id='jaar_fct'>andere categorische variabelen</span> van type `chr` in `enquete`.
+
+```{r}
+enquete$Jaar_fct <- factor(enquete$Jaar)
+enquete$Dominante.hand_fct <- factor(enquete$Dominante.hand)
+```
+
+\
+
+### Van `integer` naar `factor`
+
+Soms zal je niet een `character` maar een `integer` willen omzetten naar een `factor`. Een `integer` vector kan enkel gehele getallen bevatten. Hoe kan die dan een categorische variabele voorstellen?
+
+Het kan gebeuren dat je een bestaande dataset gebruikt waarin de waarden van de categorische variabele enkel zijn genoteerd in de vorm van numerieke codes, bijvoorbeeld `1`, `2`, `3`, `4` en `99`. Wanneer je de data inleest met `read.csv()` zal R enkel deze codes inlezen, als `integer`. Hieronder zie je hoe de variabele `cannabis` gecodeerd is. Deze informatie vind je doorgaans terug in een codeboek dat bij de dataset hoort.
+
+\
+
++------------+--------------------+
+| Cijfercode | Antwoordopties     |
++============+====================+
+| 1          | Dagelijks          |
++------------+--------------------+
+| 2          | Wekelijks          |
++------------+--------------------+
+| 3          | Maandelijks        |
++------------+--------------------+
+| 4          | Nooit              |
++------------+--------------------+
+| 99         | Zeg ik liever niet |
++------------+--------------------+
+
+\
+
+Je kan deze `integer` vector omzetten met de functie `factor()`. We slaan het resultaat opnieuw op als een nieuwe vector, `cannabis_fct`, en voegen die meteen toe aan het dataframe `enquete`. 
+
+```{r}
+enquete$cannabis_fct <- factor(enquete$cannabis)
+```
+
+\
+
+Als je opnieuw `str(enquete)` zou uitvoeren kan je zien dat `cannabis_fct` inderdaad een `factor` is. De niveaus van de categorische variabele zijn wel nog steeds cijfercodes. <a href="#labels_wijzigen">Verderop</a> zullen we zien hoe je een meer betekenisvolle benaming aan de niveaus kan hechten.
+
+Bovendien is cannabisgebruik een ordinale variabele omdat er een logische, natuurlijke rangschikking aanwezig is in de niveaus: "Nooit" is minder dan "Dagelijks" wat op zijn beurt minder is dan "Wekelijks" enzovoort. R laat toe om een `factor` uitdrukkelijk ordinaal te maken. <a href="#ordinale_data">Verderop</a> demonstreren we hoe je dit kan doen (met een andere variabele).
+
+\
+
+### Het argument `stringsAsFactors`
+
+Wanneer je data inleest met de functie `read.csv()` kan je ervoor kiezen om alle kolommen met strings automatisch te importeren als `factor`. Dat doe je door een bijkomend argument `stringsAsFactors = TRUE` mee te geven, zoals in onderstaand voorbeeld. Het grote nadeel aan deze werkwijze is dat er kolommen in het databestand kunnen staan die juist niet als `factor` mogen worden geïmporteerd, maar die hun oorspronkelijke datatype moeten behouden (doorgaans `character`). Bijvoorbeeld namen van personen worden best niet als `factor` ingelezen.
+
+::: column-margin
+De term "string" betekent gewoon "een reeks karakters die tekst weergeeft". Die karakters kunnen letters zijn maar ook cijfers of nog andere symbolen kunnen deel uitmaken van een string. Je herkent ze aan het feit dat er aanhalingstekens rond staan. In deze dataset zijn bijvoorbeeld de waarden van `Jaar` strings.
+:::
+
+```{r}
+enquete_factors <- read.csv("https://statlas.ugent.be/datasets/enquete_mnpl_cat.csv",
+                            stringsAsFactors = TRUE)
+str(enquete_factors)
+```
+
+De kolom met de variabele `Dominante.hand` is deze keer meteen als `factor` ingelezen. Een `integer` als `cannabis` wordt niet automatisch naar een `factor` omgezet.
+
+\
+
+--------------------------------------
+
+# De niveaus van een `factor` opvragen
+
+Met de functie `levels()` kan je de niveaus van een `factor` variabele opvragen.
+
+```{r}
+levels(enquete$Geslacht_fct)
+```
+
+\
+
+Met `nlevels()` vraag je het aantal niveaus op.
+
+```{r}
+nlevels(enquete$Geslacht_fct)
+```
+
+\
+
+--------------------------------------
+
+# Labels wijzigen {#labels_wijzigen}
+
+Wanneer je een vector omzet naar een `factor` zullen alle unieke waarden uit de oorspronkelijke vector een niveau van de `factor` worden. Het kan gebeuren dat je de benamingen van deze niveaus wil wijzigen. Dat kan meteen bij het omzetten van een `character` of `integer` naar een `factor`.
+
+\
+
+## Met base R
+
+Als je een `integer` vector omzet zal je de namen van de niveaus bijna altijd willen wijzigen, want gehele getallen zeggen niet veel over de betekenis van de niveaus. We herbekijken het voorbeeld van `enquete$cannabis`. Eerder hebben we die `integer` al omgezet naar een `factor` en daarbij werden de namen van de niveaus automatisch overgenomen van de oorspronkelijke `integer`.
+
+```{r, eval=FALSE}
+enquete$cannabis_fct <- factor(enquete$cannabis)
+levels(enquete$cannabis_fct)
+```
+
+```{r, echo=FALSE}
+levels(enquete$cannabis_fct)
+```
+
+\
+
+Je hebt de mogelijkheid om de benamingen meteen aan te passen bij het converteren van `integer` naar `factor`. Dat kan door een vector met benamingen te geven aan het argument `labels` van de functie `factor`. Let op! De nieuwe benamingen moet je meegeven in de juiste volgorde. Je plaatst `"Dagelijks"` eerst omdat dit niveau gecodeerd werd door cijfercode `1` in de oorspronkelijke `integer`. Dan komt `"Wekelijks"` want dat was gecodeerd door `2` enzovoort.
+
+::: column-margin
+Als hier fouten worden gemaakt dan zal de nieuwe vector natuurlijk totaal vertekende informatie bevatten.
+:::
+
+```{r}
+enquete$cannabis_fct <- factor(enquete$cannabis, 
+                               labels = c("Dagelijks", "Wekelijks", "Maandelijks", 
+                                          "Nooit", "Zeg ik liever niet"))
+```
+
+\
+
+Dubbelcheck altijd het resultaat! Roep bijvoorbeeld beide vectoren naast elkaar op en kijk na of dit overeenkomt met het codeboek.
+
+```{r}
+enquete[, c("cannabis", "cannabis_fct")] # we selecteren de 2 kolommen uit het dataframe enquete
+```
+
+\
+
+Ook als je een `character` vector omzet naar een `factor` kunnen er goede redenen zijn om de benaming van de niveaus te wijzigen, bijvoorbeeld om ze te vertalen van het Nederlands naar het Engels. 
+
+Net als in het eerdere voorbeeld geef je een vector met benamingen mee aan het argument `labels` van de functie `factor()`. Let opnieuw goed op de volgorde! Die wordt in dit geval natuurlijk niet bepaald door cijfercodes maar wel door de alfabetische volgorde van de waarden in de oorspronkelijke `character` vector.
+
+We roepen de unieke waarden van `enquete$Geslacht` op met de functie `unique()`. We geven dit meteen aan de functie `sort()` om de unieke waarden op alfabetische volgorde te zien.  
+
+```{r}
+sort(unique(enquete$Geslacht))
+```
+
+\
+
+We stellen vast dat er twee waarden zijn, in alfabetische volgorde `"Man"` en `"Vrouw"`. De vector met labels zal dus de benamingen `"Male"` en `"Female"` moeten bevatten in die volgorde.
+
+```{r}
+enquete$Sex_fct <- factor(enquete$Geslacht, labels = c("Male", "Female"))
+```
+
+\
+
+Het is essentieel dat hier geen fouten worden gemaakt, dus we dubbelchecken het resultaat.
+
+```{r}
+enquete[, c("Geslacht", "Sex_fct")]
+```
+
+\
+
+Alles ziet eruit zoals verwacht.
+
+\
+
+## Het package `forcats`
+
+Om een gegeven doel te bereiken, zoals het hernoemen van de niveaus van een `factor`, bestaan er vaak veel verschillende methodes. Soms zijn er voor- of nadelen verbonden aan bepaalde methodes, soms is het louter een kwestie van persoonlijke voorkeur. 
+
+In de voorbeelden tot hiertoe was het cruciaal om goed te letten op de volgorde waarin je de nieuwe benamingen plaatste. Fouten in deze fase leiden ertoe dat de informatie in de data totaal verstoord raakt. Alles wat kan helpen om zulke fouten te vermijden is welkom.
+
+Het package `forcats` bevat een functie `fct_recode()` die je dwingt om de nieuwe en de oude namen naast elkaar te schrijven. Die koppels van oude en nieuwe namen kan je in gelijk welke volgorde schrijven. Dat verkleint het risico op fouten. 
+
+::: column-margin
+
+Je moet het package eenmalig installeren met `install.packages("forcats")`. Bij de start van elke R-sessie laad je het met `library(forcats)`.
+
+:::
+
+Het loont wel de moeite om eerst de oorspronkelijke waarden op te vragen. Zo ben je zeker dat geen enkel niveau van de nieuwe `factor` nog een oude benaming behoudt. Concreet: kan `enquete$Geslacht` enkel de waarden `Man` en `Vrouw` aannemen of zijn er nog andere mogelijkheden?
+
+```{r}
+unique(enquete$Geslacht)
+```
+
+Er zijn twee unieke waarden, dus je zal twee koppels van nieuwe en oude namen moeten meegeven aan de functie `fct_recode()`.
+
+Om de code extra overzichtelijk te maken schrijven we in het commando hieronder elk koppel van nieuwe en oude labels op een nieuwe regel. 
+
+```{r}
+enquete$Sex_fct <- fct_recode(enquete$Geslacht,
+                              "Female" = "Vrouw",
+                              "Male" = "Man")
+```
+
+\
+
+Voor alle zekerheid dubbelchecken we het resultaat.
+
+```{r}
+enquete[, c("Geslacht", "Sex_fct")]
+```
+
+\
+
+------------------------------------------------------------------------
+
+# Een referentieniveau kiezen
+
+Voor sommige statistische analyses en sommige R-functies kiest R een van de niveaus van de categorische variabele als referentieniveau. Wanneer je bijvoorbeeld een lineair regressiemodel met een categorische predictor fit zal een van de niveaus van die predictor gekozen worden als referentieniveau voor de dummycodering.
+
+Stel dat je de uitkomst `enquete$Tv` wil modelleren in functie van het studiejaar `enquete$Jaar_fct`. De variabele `enquete$Tv` geeft aan hoeveel uur een student naar televisie kijkt per week. We hadden <a href="#jaar_fct">eerder</a> al een `factor` gemaakt op basis van `enquete$Jaar`. Om de relevante info over het model te berekenen en te tonen kan je onderstaand commando ingeven.
+
+::: column-margin
+De bedoeling is hier om te tonen hoe je het referentieniveau van een `factor` kan aanpassen. Voor een uitgebreidere uitleg over lineaire regressie met categorische predictoren, dummycodering en interpretatie van de coëfficiënten verwijzen we graag naar <a href="https://statlas.ugent.be/technieken/Lineaire%20regressie/meervoudige-lineaire-regressie--categorisch-.html" target="_blank">een andere Statlaspagina</a> en naar <a href="https://statlas.ugent.be/cursussen/Statistiek%20II%20syllabus%2020-21.pdf#page=226">deze cursus</a>, voornamelijk onder hoofdstuk 10.
+:::
+
+```{r}
+summary(lm(Tv ~ Jaar_fct, enquete))
+```
+
+R heeft automatisch het niveau `Derde jaar` gekozen als referentieniveau. Dit is het eerste niveau in de alfabetische lijst die je krijgt wanneer je niveaus oproept met `levels()`.
+
+```{r}
+levels(enquete$Jaar_fct)
+```
+
+Deze keuze is op zich niet verkeerd. De schattingen en de p-waarden en alle andere informatie in de output zijn even correct als wanneer je een ander referentieniveau had gekozen. 
+
+::: column-margin
+Het komt er natuurlijk wel op aan om de schattingen van het intercept en de regressiecoëfficiënt(en) gepast te interpreteren.
+:::
+
+Toch lijkt het in dit geval logischer om het referentieniveau niet te laten bepalen door de alfabetische volgorde maar om `Eerste jaar` als referentieniveau te nemen. Het intercept is dan de schatting van het gemiddelde aantal uur dat een student in het eerste jaar naar tv kijkt. Elke regressiecoëfficiënt geeft het gemiddelde aantal uur meer of minder aan dat een student uit een ander jaar naar tv kijkt, in vergelijking met een student uit het eerste jaar.
+
+\
+
+Hoe kan je er bij het uitvoeren van een commando als `summary(lm(Tv ~ Jaar_fct, enquete))` voor zorgen dat R het referentieniveau kiest dat jij wil?
+
+\
+
+## Bij het omzetten naar `factor`
+
+De meest voor de hand liggende manier is om het referentieniveau meteen te bepalen bij het creëren van de `factor`. Je geeft aan het argument `levels` van de functie `factor()` een vector met alle niveaus. Het eerste element van die vector zal dienst doen als het nieuwe referentieniveau.
+
+```{r}
+enquete$Jaar_fct_ref1 <- factor(enquete$Jaar, 
+                                levels=c("Eerste jaar", "Tweede jaar", "Derde jaar", "Vierde jaar")
+                               ) 
+```
+
+Let op! Hier wordt het argument `levels` gebruikt. Toen we eerder de functie `factor()` gebruikten gaven we een argument `labels` mee. Met `levels` kan je bepalen wat de niveaus zijn en wat het referentieniveau is. Met `labels` kan je enkel de namen van de niveaus bepalen.
+
+::: column-margin
+Het is belangrijk dat de vector die je aan het argument `levels` geeft volledig is en geen spelfouten bevat.
+:::
+
+Als je nu opnieuw het model fit en de belangrijkste info opvraagt, dan zie je dat de output er anders uitziet. 
+
+```{r}
+summary(lm(Tv ~ Jaar_fct_ref1, enquete))
+```
+
+De namen van de coëfficiënten zijn aangepast en de numerieke waarden van de schattingen zijn veranderd. De volgorde van de coëfficiënten volgt nu helemaal de volgorde die je zelf hebt opgegeven in het argument `levels`. De codering van de categorische predictor is veranderd, maar de geschatte verschillen tussen de niveaus zijn identiek gebleven.
+
+\
+
+## Bij een bestaande `factor`
+
+Als je het referentieniveau van een reeds bestaande factor wil veranderen is er ook de functie `relevel()`. Je geeft de factor `Jaar_fct` en het gewenste referentieniveau aan de functie. De output daarvan stoppen we hieronder in een nieuw object.
+
+```{r}
+enquete$Jaar_fct_rlvl <- relevel(enquete$Jaar_fct, "Eerste jaar")
+```
+
+\
+
+We fitten het model opnieuw.
+
+```{r}
+summary(lm(Tv ~ Jaar_fct_rlvl, enquete))
+```
+
+Uit de output kan je afleiden dat `Eerste jaar` nu inderdaad het referentieniveau is. De andere niveaus worden echter nog steeds in dezelfde alfabetische volgorde weergegeven als eerder.
+
+\
+
+------------------------------------------------------------------------
+
+# Waarden van categorische variabelen bewerken
+
+In sommige gevallen is het nuttig om de waarden zelf van een categorische variabele te bewerken. Let wel op! Zelfs kleine wijzigingen kunnen ingrijpende gevolgen hebben en dus is grote voorzichtigheid geboden. Je moet heel solide wetenschappelijke argumenten hebben om dergelijke veranderingen aan te brengen. We benadrukten hierboven al dat je nooit doelgericht de betekenis van data mag veranderen, bijvoorbeeld omdat je een voorkeur hebt voor een bepaalde conclusie. Dat is wetenschappelijke fraude.
+
+In deze sectie tonen we enkele gevallen waarin het potentieel nuttig en verantwoord zou kunnen zijn om waarden te bewerken. 
+
+Een <span id='alg-meth'>algemene methode</span> om waarden te bewerken houdt in dat je twee stukken informatie aan R geeft: 
+
+<ol>
+<li> Waar je iets wil veranderen
+<li> Wat je op die plaats wil zetten
+</ol>
+
+\
+
+## Foute registratie van metingen corrigeren {#foutcorr}
+
+Bij het verzamelen van data kunnen fouten gebeuren. Als je zeker weet dat er een fout is gemaakt *en* als je zeker weet wat de juiste waarde is, dan kan het verantwoord zijn om de waarde aan te passen.
+
+We passen hiervoor de algemene methode toe waarbij je twee stukken informatie aan R geeft:
+
+<ol>
+<li> Waar je iets wil veranderen
+<li> Wat je op die plaats wil zetten
+</ol>
+
+\
+
+Bijvoorbeeld, het 12e element van `enquete$Dominante.hand_fct` bevat de waarde `Rechts` maar jij bent 100% zeker dat het `Links` moet zijn. Met het commando hieronder kan je dit aanpassen. 
+
+
+```{r}
+enquete$Dominante.hand_fct[12] <- "Links"
+```
+
+<ol>
+<li>Links van de toekenningsoperator `<-` geef je aan waar je iets wil veranderen. Die locatie wordt aangeduid door de index 12, dus de wijziging zal gebeuren op de 12e plaats in de vector.
+<li>Rechts van de toekenningsoperator geef je aan wat je op die plaats wil zetten, in dit geval de waarde `Links`.
+</ol>
+
+\
+
+De variabele `enquete$Dominante.hand_fct` is een `factor` en heeft dus een <span id='warning'>afgebakende lijst met mogelijke waarden</span>. Wat gebeurt er als je (al dan niet per vergissing) in een `factor` een waarde wil schrijven die niet een van de `levels` van die `factor` is? 
+
+```{r}
+enquete$Dominante.hand_fct[12] <- "links" # links met kleine letter is geen niveau van de variabele!
+```
+
+Je krijgt een waarschuwing (`warning`).
+
+Belangrijk! Een `warning` is niet hetzelfde als een `error`. Bij een `warning` wordt het commando toch uitgevoerd maar geeft R tegelijk aan dat er mogelijk een probleem is waarvan je op de hoogte moet zijn. Bij een `error` wordt de uitvoering van de code afgebroken. 
+
+Het laatste commando is dus uitgevoerd, maar wat is het effect ervan precies geweest? De tekst van de `warning` geeft nuttige informatie: `invalid factor level, NA generated`. Vrij vertaald: je hebt een waarde willen schrijven die geen niveau van de factor is dus heeft R een `NA` gegenereerd.
+
+::: column-margin
+`NA` geeft aan dat een waarde ontbreekt. Het is een afkorting van Not Available.
+:::
+
+Het effect van het commando zie je ook als je het 12e element van de variabele oproept.
+
+```{r}
+enquete$Dominante.hand_fct[12]
+```
+
+\
+
+Conclusie: het 12e element is nu een ontbrekende waarde als gevolg van een banaal typfoutje. Dat was uiteraard niet de bedoeling. 
+
+We herstellen onze fout en kijken na of het gelukt is.
+
+```{r}
+enquete$Dominante.hand_fct[12] <- "Links"
+enquete$Dominante.hand_fct[12]
+```
+
+\
+
+Gelukt!
+
+\
+
+Door meerdere indices mee te geven kan je eenzelfde wijziging doorvoeren op meerdere plaatsen tegelijk. We geven hieronder een vector van meerdere indices (`12` en `15`) in. Vergeet de functie `c()` niet!
+
+```{r, eval=FALSE}
+enquete$Dominante.hand_fct[c(12,15)] <- "Links"
+```
+
+Dit werkt prima, maar met deze manier van werken bestaat er een groot risico op fouten. De index zelf maakt niet meteen duidelijk welke informatie je aan het overschrijven bent. Als je bovendien meerdere indices tegelijk ingeeft, dan wordt de kans snel heel groot dat er een fout in je bewerkingen sluipt. Als het kan, dan selecteer je de plaatsen waar je wijzigingen wil aanbrengen best op basis van een conditie. Hoe dat kan tonen we in het volgende onderdeel.
+
+\
+
+## Waarden wijzigen op basis van een conditie {#waardewijzigen}
+
+In het vorige voorbeeld gebruikten we een of meerdere indices om een locatie in de vector aan te duiden waar we iets wilden wijzigen, bv. de 12e plaats in de vector.
+
+Soms wil je een wijziging aanbrengen op alle plaatsen die aan een bepaalde conditie voldoen. Bijvoorbeeld, overal waar "Eerste jaar" staat wil je de waarde veranderen naar "Startjaar" in de vector `enquete$Jaar`.
+
+::: column-margin
+Let op! Mag dit wel? Als in de oorspronkelijke bevraging de antwoordoptie "Eerste jaar" stond, dan moet je die in principe behouden en ook zo benoemen in je artikel of rapport. Het is niet zomaar toegelaten om die benaming achteraf te veranderen, tenzij je daar goede redenen voor hebt. Hier brengen we die wijziging enkel aan om de mogelijkheden van R te demonstreren.
+:::
+
+Je kan daarvoor <a href='#alg-meth'>opnieuw de algemene methode</a> toepassen waarbij je twee stukken informatie aan R geeft: 
+
+<ol>
+<li>Waar je iets wil veranderen
+<li>Wat je op die plaats wil zetten
+</ol>
+
+Het verschil met het vorige voorbeeld is dat we de plaatsen in de vector nu zullen aangeven door een voorwaarde te beschrijven. Die voorwaarde plaatsen we tussen de vierkante haakjes `[]`. Daarmee selecteren we een aantal locaties in `enquete$Jaar` waar we veranderingen willen aanbrengen. Dit is veel overzichtelijker en leesbaarder dan de methode met indices uit het vorige voorbeeld. Je kan duidelijk de bedoeling van dit commando aflezen: overal waar de waarde `Eerste jaar` voorkomt moet nu de waarde `Startjaar` komen.
+
+```{r, eval=FALSE}
+enquete$Jaar[enquete$Jaar == "Eerste jaar"] <- "Startjaar"
+```
+
+\
+
+Om de leesbaarheid van je code nog te vergroten kan je het bovenstaande commando eventueel opsplitsen in twee lijnen. In de eerste lijn beschrijf je de conditie en sla je die op in een nieuw object, in dit geval de vector `mijn_conditie`.
+
+```{r}
+mijn_conditie <- enquete$Jaar == "Eerste jaar"
+```
+
+\
+
+Het is interessant om het object `mijn_conditie` eens van dichterbij te inspecteren. 
+
+```{r}
+mijn_conditie
+```
+
+\
+
+Je ziet een vector met waarden `TRUE` op de plaatsen waar aan de conditie voldaan is en `FALSE` waar dat niet het geval is. Dit object kan je natuurlijk gebruiken om plaatsen in een vector te selecteren waar je wijzigingen wil aanbrengen. In de tweede lijn code voer je dan de gewenste aanpassing door, waarbij je het net gemaakte conditie-object oproept tussen de vierkante haakjes `[]`.
+
+```{r, eval=FALSE}
+enquete$Jaar[mijn_conditie] <- "Startjaar"
+```
+
+\
+
+Dus, samengevat, de volgende twee opties leiden tot identiek hetzelfde resultaat. 
+
+```{r, eval=FALSE}
+# optie 1: beknopter
+enquete$Jaar[enquete$Jaar == "Eerste jaar"] <- "Startjaar"
+
+# optie 2: leesbaarder
+mijn_conditie <- enquete$Jaar == "Eerste jaar"
+enquete$Jaar[mijn_conditie] <- "Startjaar"
+```
+
+Welke optie beter is hangt af van de context en het doel van je code. Optie 1 is beknopter en sneller om te typen. Optie 2 is leesbaarder, voor anderen, maar ook voor jou wanneer je je script een paar weken of maanden later opnieuw opent om verder te werken. Optie 2 wordt ook interessanter wanneer je code ingewikkelder wordt. Verderop bespreken we bijvoorbeeld hoe je meerdere condities ineens kan combineren. Door je code op te splitsen in twee (of meer) lijnen zal je beter het overzicht kunnen bewaren, wat dan weer leidt tot een kleinere kans op fouten. 
+
+Merk op dat we in dit voorbeeld waarden hebben overschreven in een `character` vector, niet in de `factor` vector `enquete$Jaar_fct` die we eerder al hadden aangemaakt. De waarde `Startjaar` is namelijk geen niveau van die `factor` vector. Als we daarin toch die onbestaande waarde proberen introduceren dan bekomen we op al die plaatsen `NA` (met een `warning`), net zoals in een <a href='#warning'>eerder voorbeeld</a>. Om ons doel te bereiken moeten we dus eerst de gewenste wijziging aanbrengen in de `chr` vector en er daarna pas een `factor` van maken.
+
+```{r, eval=FALSE}
+enquete$Jaar_fct2 <- factor(enquete$Jaar)
+```
+
+\
+
+Er is een eenvoudigere manier om een `factor` vector te bekomen met `Startjaar` in plaats van `Eerste jaar`. We zagen <a href='#labels_wijzigen'>eerder</a> al dat je een label van een `factor` vector kan veranderen. Dit heeft uiteraard hetzelfde effect als die waarde wijzigen op alle plaatsen waar die voorkomt. Dat gaat makkelijker, maar de algemene methode die we in dit voorbeeld toepassen biedt veel meer mogelijkheden. Je kan namelijk allerlei andere voorwaarden gebruiken om de plaats aan te duiden waar je een wijziging wil aanbrengen. Die voorwaarde hoeft niet eens over dezelfde variabele te gaan en je kan zelfs verschillende voorwaarden combineren. Hieronder zie je daarvan enkele voorbeelden. 
+
+<p class='warning'>Let op! We hebben hier geen goede wetenschappelijke redenen om deze data te veranderen en dus mogen we dit in principe niet. Deze voorbeelden dienen uitsluitend ter illustratie van wat mogelijk is in R.</p>
+
+\
+
+### Voorbeeld 1: een conditie op basis van een andere variabele
+
+Doel: Wijzig de dominante hand van alle laatstejaars in `Links`.
+
+```{r, eval=FALSE}
+conditie_vb1 <- enquete$Jaar_fct == "Vierde jaar"
+enquete$Dominante.hand_fct[conditie_vb1] <- "Links"
+```
+
+Hier hebben we waarden in de vector `Dominante.hand_fct` gewijzigd op basis van een voorwaarde die over een andere variabele gaat, namelijk `Jaar`.
+
+\
+
+### Voorbeeld 2: een conditie op basis van een continue variabele
+
+Doel: Wijzig voor iedereen met een hartslag onder 60 de dominante hand in `Links`.
+
+```{r, eval=FALSE}
+conditie_vb2 <- enquete$Hartslag < 60
+enquete$Dominante.hand_fct[conditie_vb2] <- "Links"
+```
+
+\
+
+Om de conditie "kleiner dan 60" te beschrijven met R-code gebruiken we het karakter `<`. 
+
+De karakters die je kan gebruiken voor condities zijn:
+
+
++------------+---------------------------+
+| Karakters  | Betekenis                 |
++============+===========================+
+| ==         | Gelijk aan                |
++------------+---------------------------+
+| !=         | Niet gelijk aan           |
++------------+---------------------------+
+| <          | Kleiner dan               |
++------------+---------------------------+
+| <=         | Kleiner dan of gelijk aan |
++------------+---------------------------+
+| \>         | Groter dan                |
++------------+---------------------------+
+| \>=        | Groter dan of gelijk aan  |
++------------+---------------------------+
+
+\
+
+### Voorbeeld 3: Negatieve conditie
+
+Doel: Wijzig voor iedereen in het eerste, tweede en derde jaar de dominante hand in `Links`.
+
+Dit kan met de methode uit voorbeeld 1 maar dan moet je die wel drie keer herhalen: een keer voor het eerste jaar, een keer voor het tweede jaar en een keer voor het derde jaar. Dat is omslachtig.
+
+Het kan veel makkelijker door de conditie te herformuleren als een negatieve conditie. De groep studenten uit het eerste, tweede en derde jaar komt overeen met alle studenten die *niet* in het vierde jaar zitten.
+
+```{r, eval=FALSE}
+conditie_vb3 <- enquete$Jaar_fct != "Vierde jaar"
+enquete$Dominante.hand_fct[conditie_vb3] <- "Links"
+```
+
+\
+
+De conditie "niet gelijk aan" kan je in R beschrijven met de karakters `!=`. Je kan deze conditie toepassen op zowel categorische als continue variabelen.
+
+\
+
+### Voorbeeld 4: Een combinatie van condities
+
+Doel: Wijzig voor studenten die in het tweede jaar zitten en een hartslag boven 80 hebben de dominante hand in `Links`.
+
+We moeten in dit voorbeeld twee condities combineren. De ene conditie halen we uit de variabele `Jaar_fct` en de andere conditie uit de variabele `Hartslag`.
+
+```{r, eval=FALSE}
+conditie_vb4 <- enquete$Jaar_fct == "Tweede jaar" & enquete$Hartslag > 80
+enquete$Dominante.hand_fct[conditie_vb4] <- "Links"
+```
+
+\
+
+Hier gebruiken we het symbool `&` om aan te duiden dat aan *beide* condities moet voldaan zijn. Je kan `&` dus lezen als het woord "en". Dat is niet de enige optie. Met het symbool `|` selecteer je studenten die aan *minstens een van de twee* condities voldoen. De verticale streep `|` kan je lezen als "of".
+
+::: column-margin
+
+Men noemt deze symbolen ook booleaanse operatoren. Spreek uit als "boe-lee-jaanse".
+
+:::
+
+```{r}
+conditie_vb4_of <- enquete$Jaar_fct == "Tweede jaar" | enquete$Hartslag > 80
+```
+
+\
+
+Je kan een willekeurig aantal condities combineren met `&` en `|`. Het is wel belangrijk om je bewust te zijn van de volgorde waarin R de condities combineert. Eerst worden condities samengenomen met `&` en daarna pas met `|`. Waarom is dat relevant? Een voorbeeld maakt dit duidelijker. Bij een bepaalde student zijn volgende waarden voor een aantal variabelen geobserveerd.
+
+```{r}
+enquete[3, c("Jaar_fct", "Geslacht_fct")]
+```
+
+Wij willen bijvoorbeeld studenten selecteren die in het eerste of het tweede jaar zitten, *en* man zijn. We gebruiken daarvoor het onderstaande commando. Wordt onze student geselecteerd? Doet dit commando wat wij bedoelen?
+
+```{r}
+conditie_volgorde1 <- enquete$Jaar_fct == "Eerste jaar" | enquete$Jaar_fct == "Tweede jaar" & enquete$Geslacht_fct == "Man"
+enquete[conditie_volgorde1, c("Jaar_fct", "Geslacht_fct")]
+```
+
+\
+
+Met deze conditie wordt onze student (rijnummer 3) blijkbaar geselecteerd. Dat was niet de bedoeling. Deze student zit wel in het eerste jaar maar is een vrouw. Waar is het fout gelopen? 
+
+Het antwoord zit in de volgorde waarin R de condities combineert. De condities die verbonden zijn met een `&` komen eerst aan de beurt. De combinatie van `enquete$Jaar_fct == "Tweede jaar"` met `enquete$Geslacht_fct == "Man"` gebeurt dus eerst. Dit resulteert in een bepaalde selectie uit het dataframe. Daarna pas wordt deze selectie gecombineerd met `enquete$Jaar_fct == "Eerste jaar"` en dit met de operator `|`. Ons commando zal dus studenten selecteren die ofwel in het tweede jaar zitten en man zijn, ofwel in het eerste jaar zitten. Met andere woorden, het volstaat om in het eerste jaar te zitten om in de selectie opgenomen te worden. Dat is niet wat wij bedoelden!
+
+\
+
+Om onze selectie correct uit te voeren moeten we ons commando aanpassen zodat R de condities in de juiste volgorde verwerkt. Je kan de standaardvolgorde (eerst `&`, daarna `|`) beïnvloeden door haakjes `()` te gebruiken.
+
+```{r}
+conditie_volgorde2 <- (enquete$Jaar_fct == "Eerste jaar" | enquete$Jaar_fct == "Tweede jaar") & enquete$Geslacht_fct == "Man" # haakjes toegevoegd
+enquete[conditie_volgorde2, c("Jaar_fct", "Geslacht_fct")]
+```
+
+Door de haakjes combineert R nu eerst de condities `enquete$Jaar_fct == "Eerste jaar"` en `enquete$Jaar_fct == "Tweede jaar"`. Dit resulteert in een voorlopige selectie die daarna pas wordt gecombineerd met `enquete$Geslacht_fct == "Man"`. Onze student op rij 3 wordt nu niet meer geselecteerd!
+
+\
+
+Je kan deze code leesbaarder maken door de condities te splitsen over verschillende lijnen.
+
+```{r}
+conditie_jaar1of2 <- enquete$Jaar_fct == "Eerste jaar" | enquete$Jaar_fct == "Tweede jaar"
+conditie_man <- enquete$Geslacht_fct == "Man"
+conditie_volgorde3 <- conditie_jaar1of2 & conditie_man
+enquete[conditie_volgorde3, c("Jaar_fct", "Geslacht_fct")]
+```
+
+\
+
+## Ontbrekende gegevens markeren als `NA` {#NAipv99}
+
+In veel vragenlijsten krijgen respondenten de mogelijkheid om te antwoorden met "Zeg ik liever niet" of iets gelijkaardig.
+
+In de variabele `enquete$cannabis` wordt de antwoordoptie "Zeg ik liever niet" gecodeerd als `99`, zodat die duidelijk onderscheiden is van de echte niveaus van de variabele (gecodeerd als `1`, `2`, enzovoort).
+
+R begrijpt het onderscheid niet tussen echte niveaus en ontbrekende data. Als je met de data aan de slag gaat zonder aanpassingen, dan zal R die `1`, `2`, `3`, `4` en `99` behandelen als de vijf mogelijke waarden van de variabele `cannabis`. Vaak is dat niet wat je wil. Dan is het beter om het antwoord "Zeg ik liever niet" uitdrukkelijk als ontbrekend te markeren. In R gebeurt dat met `NA`. 
+
+Er is geen verplichting om antwoorden als "Zeg ik liever niet" om te zetten naar `NA`. Een onderzoeker kan dat zelf beslissen op basis van de context en (uiteraard) op basis van wetenschappelijke argumenten.
+
+Hoe kan je nu `99` omzetten naar `NA`? Er bestaan verschillende manieren.
+
+\
+
+### De algemene methode?
+
+Zouden we de algemene methode uit het <a href='#waardewijzigen'>eerdere voorbeeld</a> kunnen gebruiken om `NA` te schrijven waar eerst `Zeg ik liever niet` stond? Dat kan, maar het is toch niet aan te raden.
+
+Het volgende commando zal inderdaad `Zeg ik liever niet` overschrijven met `NA`. 
+
+```{r, eval=FALSE}
+enquete$cannabis_fct[enquete$cannabis_fct == "Zeg ik liever niet"] <- NA
+```
+
+```{r, eval=TRUE, echo=FALSE}
+enquete$cannabis_fct_metNA3 <- enquete$cannabis_fct
+enquete$cannabis_fct_metNA3[enquete$cannabis_fct_metNA3 == "Zeg ik liever niet"] <- NA
+```
+
+Het probleem is dat `Zeg ik liever niet` nog steeds een niveau van de variabele is. Het blijft een "toegelaten" waarde, ook al komt ze nu niet meer voor in deze dataset.
+
+```{r, eval=FALSE}
+levels(enquete$cannabis_fct)
+table(enquete$cannabis_fct) # we vragen een frequentietabel op
+```
+
+```{r, echo=FALSE}
+levels(enquete$cannabis_fct_metNA3)
+table(enquete$cannabis_fct_metNA3)
+```
+
+De algemene methode werkt dus wel maar heeft ook een vervelend nadeel. Natuurlijk kan je alsnog de niveaus van de factor aanpassen, maar het is niet ideaal dat je een extra stap moet uitvoeren.
+
+\
+
+Als je toch een `factor` hebt met ongebruikte niveaus, dan kan je die makkelijk schrappen met de functie `droplevels()`.
+
+```{r, eval=FALSE}
+enquete$cannabis_fct <- droplevels(enquete$cannabis_fct)
+levels(enquete$cannabis_fct)
+```
+
+```{r, echo=FALSE}
+enquete$cannabis_fct_metNA3 <- droplevels(enquete$cannabis_fct_metNA3)
+levels(enquete$cannabis_fct_metNA3)
+```
+
+\
+
+### Bij het omzetten naar `factor`
+
+Bij het omzetten van een vector met de functie `factor()` kan je uitdrukkelijk meegeven wat de niveaus zijn van de categorische variabele. Alle waarden van de oorspronkelijke vector die niet in dit lijstje voorkomen zullen dan automatisch als `NA` worden bestempeld.
+
+In `enquete$cannabis` staan de waarden `1`, `2`, `3` en `4` voor "echte" niveaus. Dus, we geven aan het argument `levels` van de functie `factor()` een vector met die waarden.
+
+```{r}
+enquete$cannabis_fct_metNA <- factor(enquete$cannabis, levels = c(1, 2, 3, 4))
+```
+
+\
+
+We inspecteren de oorspronkelijke `integer` en de nieuwe `factor` naast elkaar en merken inderdaad dat op alle plaatsen waar `99` stond nu `NA` staat. 
+
+```{r}
+enquete[,c("cannabis", "cannabis_fct_metNA")]
+```
+
+\
+
+Voor de volledigheid veranderen we nog de labels van `enquete$cannabis_fct_metNA` zoals we eerder op deze pagina al deden. Hier doen we dat met de functie `fct_recode()` uit het package `forcats`.
+
+```{r}
+enquete$cannabis_fct_metNA <- fct_recode(enquete$cannabis_fct_metNA,
+                              "Dagelijks" = "1",
+                              "Wekelijks" = "2",
+                              "Maandelijks" = "3",
+                              "Nooit" = "4"
+                              )
+```
+
+\
+
+### Bij een bestaande `factor` {#NAoverschrijven}
+
+Wanneer je vertrekt van een bestaande `factor` kan je een heel gelijkaardige methode toepassen. In het volgende commando gebruiken we opnieuw de functie `factor()`. Alleen is het object dat we er nu aan geven (`enquete$cannabis_fct`) al een factor.
+
+```{r}
+enquete$cannabis_fct_metNA2 <- factor(enquete$cannabis_fct, levels = c("Dagelijks", "Wekelijks", "Maandelijks", "Nooit"))
+```
+
+We inspecteren het resultaat.
+
+```{r}
+enquete[, c("cannabis_fct", "cannabis_fct_metNA2")]
+```
+
+Gelukt!
+
+\
+
+
+
+## Niveaus samenvoegen
+
+De vector `cannabis_fct` bevat `r nlevels(enquete$cannabis_fct)` niveaus maar misschien gaat jouw interesse uit naar het onderscheid tussen mensen die nooit cannabis gebruiken versus mensen die soms cannabis gebruiken, ongeacht of dat dagelijks, wekelijks of maandelijks is. Jij hebt dus maar 2 niveaus nodig.
+
+Concreet betekent dit dat je de eerste 3 niveaus wil samenvoegen tot 1 nieuw niveau `Soms`. Dit is dus een situatie waarin je specifieke waarden wenst te wijzigen, gelijkaardig aan voorgaande voorbeelden. Het kan dus opnieuw met de algemene methode. In deze sectie tonen we nog een andere, snelle manier.
+
+We maken een nieuwe variabele met de naam `cannabis_binair` door de vector `cannabis_fct` te kopiëren.
+
+```{r}
+enquete$cannabis_binair <- enquete$cannabis_fct
+```
+
+Deze nieuwe vector is natuurlijk identiek aan `cannabis_fct` en is dus nog niet binair. Nu kunnen we de niveaus van `cannabis_binair` zodanig overschrijven dat er maar 3 niveaus overblijven: `Soms`, `Nooit` en `Zeg ik liever niet`. De volgorde zal belangrijk zijn dus we roepen de niveaus eerst op.
+
+```{r}
+levels(enquete$cannabis_binair)
+```
+
+Nu gaan we die niveaus overschrijven met de twee nieuwe niveaus `Soms` en `Nooit`. De eerste drie "oude" niveaus moeten allemaal hetzelfde "nieuwe" niveau worden, dus we vervangen die allemaal door `Soms`. De overige niveaus behouden we.
+
+```{r}
+levels(enquete$cannabis_binair) <- c('Soms', 'Soms', 'Soms', 'Nooit', 'Zeg ik liever niet')
+```
+
+We dubbelchecken of alles goed is verlopen door `cannabis_fct` en `cannabis_binair` naast elkaar weer te geven.
+
+```{r}
+data.frame(enquete$cannabis_fct, enquete$cannabis_binair)
+```
+
+We gaan ten slotte nog even de niveaus van de nieuwe vector na. 
+
+```{r}
+levels(enquete$cannabis_binair)
+```
+
+Merk op dat de antwoordoptie "Zeg ik liever niet" een niveau is van de factor. Eerder hebben we al een methode gezien om die antwoorden (indien gewenst) om te zetten naar een `NA`, dat wil zeggen een ontbrekend stukje data.
+
+\
+
+Niveaus samenvoegen kan ook met een functie uit het package `forcats`, meer bepaald met `fct_collapse()`.
+
+\
+
+Niveaus samenvoegen kan gevaarlijk zijn. Om te beginnen verlies je een stuk informatie. Je meting van de variabele wordt minder precies. Bovendien moet je een keuze maken over welke niveaus je wel of niet samenvoegt en dus loert het gevaar van subjectiviteit of zelfs fraude snel om de hoek. Niveaus samenvoegen kan verantwoord zijn maar het mag enkel op basis van solide wetenschappelijke argumenten. Het mag nooit gebeuren om een bepaalde conclusie te bevoordelen.
+
+\
+
+------------------------------------------------------------------------
+
+# Ordinale data {#ordinale_data}
+
+Een van de voordelen van het datatype `factor` in vergelijking met `character` is dat je uitdrukkelijk een rangschikking kan toekennen aan de waarden. Je kan met andere woorden een <i>ordinale</i> categorische variabele aanmaken.
+
+Bijvoorbeeld, de `character` vector `Jaar` bevat data over het studiejaar waarin de studenten zijn ingeschreven.
+
+Met het argument `ordered = TRUE` van de functie `factor()` kan je R duidelijk maken dat de niveaus van de variabele een rangschikking hebben.
+
+Als je van een `character` vector vertrekt zal R standaard een alfabetische rangschikking toepassen. In veel gevallen zal dat natuurlijk niet correct zijn. Een manier om dit te corrigeren is door de niveaus zelf uitdrukkelijk mee te geven aan het argument `levels` en dit in volgorde van laag naar hoog.
+
+```{r}
+enquete$Jaar_ord <- factor(enquete$Jaar, levels=c("Eerste jaar", "Tweede jaar", "Derde jaar", "Vierde jaar"), ordered=TRUE)
+```
+
+\
+
+Wanneer je nu het object `Jaar` oproept zie je onderaan in de output dat de ordening van de niveaus uitdrukkelijk wordt aangegeven met het symbool `<`.
+
+```{r}
+enquete$Jaar_ord
+```
+
+\
+
+------------------------------------------------------------------------
+
+# Je werk opslaan
+
+De voorbereiding van een dataset van start tot finish vergt soms veel en minutieus werk. Moet je dat nu telkens opnieuw doen wanneer je wil verderwerken aan je analyse? Uiteraard niet.
+
+Je voert immers alle bewerkingen uit aan de hand van commando's in een script. Als je dit script bewaart kan je heel eenvoudig alle wijzigingen van de oorspronkelijke dataset opnieuw doorvoeren door alle commando's in dit script te runnen.
+
+Belangrijke voorwaarde is wel dat je het bestand met de data altijd in zijn oorspronkelijke toestand bewaart. Je overschrijft niets, je verwijdert niets en je voegt niets toe. Alle bewerkingen gebeuren na het inlezen van het databestand in R. Op deze pagina hebben we eerst een dataframe `enquete` gemaakt in R en vervolgens dit object bewerkt. Het csv-bestand zelf is nooit gewijzigd.
+
+```{r, eval=FALSE}
+enquete <- read.csv("https://statlas.ugent.be/datasets/enquete_mnpl_cat.csv")
+```
+
+\
+
+Het is niet verboden om ook de bewerkte dataset op te slaan, bijvoorbeeld met de functie `write.csv()`, maar het is vaak niet nodig en het kan zelfs tot onnodige complicaties leiden. De oorspronkelijke dataset en je script met bewerkingen zijn voldoende. Als je toch de bewerkte data wil opslaan gebruik je uiteraard een andere bestandsnaam dan het origineel. 
+
+\
